@@ -2,7 +2,7 @@
 
 A Fabric **client** mod for Minecraft 26.4 that exports the game's rendered icons straight to PNG files — no manual screenshotting, cropping, or transparency cleanup.
 
-- **F7 — items.** Writes every registered item's inventory icon as a clean, transparent **64×64 PNG** (one file per item).
+- **F7 — items.** Writes every registered item's inventory icon as a clean, transparent **64×64 PNG** (one file per item, plus one per non-default copper golem statue pose).
 - **F8 — decorations.** Exports the overlays a flat icon can't capture: per-face **decorated-pot sherds** and tintable **banner & shield pattern masks**.
 
 ## Why would I want this?
