@@ -18,7 +18,7 @@ assets/                              # Modrinth icon / gallery / description (+ 
 
 ### How the rendering works (read this before touching the capture code)
 
-Minecraft 26.3's screenshot path force-sets every pixel's alpha to `255`, so
+Minecraft 26.4's screenshot path force-sets every pixel's alpha to `255`, so
 transparency can't be read back directly. Both dump modes draw **two icons side
 by side in one frame** and combine the two 64×64 captures:
 
@@ -41,11 +41,9 @@ Two timing details matter and are easy to regress:
 
 ## Prerequisites
 
-- JDK **25** (Minecraft 26.3 requires it). The Gradle build uses a Java
-  [toolchain](https://docs.gradle.org/current/userguide/toolchains.html), so it
-  will locate an installed JDK 25 or auto-provision one — you don't need to set
-  `JAVA_HOME` to 25 as long as one is discoverable.
-- A Fabric 26.3 Minecraft install for testing.
+- JDK **25** (Minecraft 26.4 requires it). Loom 1.20 also needs JDK 25
+  to run Gradle itself, so point `JAVA_HOME` at one.
+- A Fabric 26.4 Minecraft install for testing.
 
 ## Build & test locally
 
@@ -56,7 +54,7 @@ Two timing details matter and are easy to regress:
 The JAR lands in `build/libs/block-image-dumper-<version>.jar`. To test it:
 
 1. Copy that JAR — plus [Fabric API](https://modrinth.com/mod/fabric-api) — into
-   your Fabric 26.3 `mods/` folder.
+   your Fabric 26.4 `mods/` folder.
 2. Launch, load any world, and press **F7** (items) or **F8** (decorations).
 3. Check the output under `<minecraft>/block-images/`.
 
@@ -88,7 +86,7 @@ them all, and verify the mixin targets before assuming the port works:
    from `<minecraft>/versions/<v>/<v>.jar` and run `javap -p` on them (use a
    `javap` new enough for the game's class-file version — Gradle's provisioned
    JDK under `~/.gradle/jdks/` works). Confirm the exact **declared** methods
-   `extractRenderState(GuiGraphicsExtractor, DeltaTracker)` and
+   `extractRenderState(GuiGraphicsExtractor)` and
    `renderFrame(boolean)`. Don't trust a raw-bytes/`strings` search for the
    name and descriptor separately: the constant pool can contain a matching
    descriptor that belongs to a *different* method (this is exactly how the
@@ -100,7 +98,10 @@ them all, and verify the mixin targets before assuming the port works:
    26.2 moved `getMainRenderTarget()` to `GameRenderer` and merged the banner
    item constants into a `ColorCollection`; 26.3 replaced GLFW with SDL3 (use
    `InputConstants.KEY_*` for key codes, never raw `GLFW` constants) and made
-   `PotDecorations` faces `Optional<ItemStackTemplate>`. Changes to item
+   `PotDecorations` faces `Optional<ItemStackTemplate>`; 26.4 dropped the
+   `DeltaTracker` parameter from `Hud.extractRenderState` and needs Loom 1.20
+   (1.16 fails with a `NumberFormatException` on a library version), which in
+   turn needs Gradle 9.9 and JDK 25 to run Gradle. Changes to item
    component formats (like `pot_decorations`) also affect the
    [shulker-preview](https://github.com/Ethan-Arrowood/shulker-preview) data
    pack, so flag them there.
