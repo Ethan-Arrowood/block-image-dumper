@@ -17,11 +17,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.level.block.CopperGolemStatueBlock;
 import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.block.entity.PotDecorations;
@@ -36,7 +39,8 @@ import java.util.Optional;
 /**
  * Dumps item / decoration renders to PNGs for the shulker-preview pipeline.
  *
- *   F7 — every registered item's inventory icon, as a transparent 64x64 PNG.
+ *   F7 — every registered item's inventory icon, as a transparent 64x64 PNG,
+ *        plus each non-default copper golem statue pose (<item>.<pose>.png).
  *   F8 — decoration overlays the item dump can't express: per-face decorated-pot
  *        sherds (block-images/pot/<p>.left|right.png) and tintable banner/shield
  *        pattern masks (block-images/banner|shield/<p>.png).
@@ -60,7 +64,7 @@ public class BlockImageDumperMod implements ClientModInitializer {
     static boolean itemRenderedThisFrame = false;
     static boolean decorationMode = false;
     static int currentIndex = 0;
-    static final List<Item> items = new ArrayList<>();
+    static final List<ItemJob> items = new ArrayList<>();
     static final List<DecorationJob> jobs = new ArrayList<>();
     static Path outputDir;
     static int originalGuiScale;
@@ -69,6 +73,9 @@ public class BlockImageDumperMod implements ClientModInitializer {
 
     private static KeyMapping dumpKey;       // F7 — items
     private static KeyMapping decorationKey; // F8 — decorations
+
+    /** One item icon to capture, and the file it's saved to. */
+    record ItemJob(ItemStack stack, Path outPath) {}
 
     /** A base vs decorated render pair, diffed to isolate one decoration. */
     static final class DecorationJob {
@@ -120,7 +127,22 @@ public class BlockImageDumperMod implements ClientModInitializer {
 
         items.clear();
         for (Item item : BuiltInRegistries.ITEM) {
-            if (item != Items.AIR) items.add(item);
+            if (item == Items.AIR) continue;
+            String name = BuiltInRegistries.ITEM.getKey(item).getPath();
+            items.add(new ItemJob(new ItemStack(item), outputDir.resolve(name + ".png")));
+
+            // Statue poses use a special renderer, so there's no model file to
+            // build their icons from. Dump each non-default pose as well.
+            if (item instanceof BlockItem blockItem && blockItem.getBlock() instanceof CopperGolemStatueBlock statue) {
+                CopperGolemStatueBlock.Pose defaultPose = statue.defaultBlockState().getValue(CopperGolemStatueBlock.POSE);
+                for (CopperGolemStatueBlock.Pose pose : CopperGolemStatueBlock.Pose.values()) {
+                    if (pose == defaultPose) continue;
+                    ItemStack posed = new ItemStack(item);
+                    posed.set(DataComponents.BLOCK_STATE,
+                        BlockItemStateProperties.EMPTY.with(CopperGolemStatueBlock.POSE, pose));
+                    items.add(new ItemJob(posed, outputDir.resolve(name + "." + pose.getSerializedName() + ".png")));
+                }
+            }
         }
         if (items.isEmpty()) {
             msg(client, "[dumper] No items found!");
@@ -283,15 +305,7 @@ public class BlockImageDumperMod implements ClientModInitializer {
     }
 
     private static void captureItem(Minecraft client) {
-        Item item = items.get(currentIndex);
-        Identifier id = BuiltInRegistries.ITEM.getKey(item);
-        if (id == null) {
-            currentIndex++;
-            waitingForScreenshot = false;
-            failedCount++;
-            return;
-        }
-        Path outPath = outputDir.resolve(id.getPath() + ".png");
+        Path outPath = items.get(currentIndex).outPath();
 
         // 26.2 moved the main render target from Minecraft to GameRenderer.
         Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), fullImage -> {
@@ -330,7 +344,7 @@ public class BlockImageDumperMod implements ClientModInitializer {
                 out.close();
                 successCount++;
             } catch (Exception e) {
-                System.err.println("[dumper] Failed to save " + id + ": " + e.getMessage());
+                System.err.println("[dumper] Failed to save " + outPath + ": " + e.getMessage());
                 failedCount++;
             } finally {
                 fullImage.close();
@@ -413,7 +427,7 @@ public class BlockImageDumperMod implements ClientModInitializer {
             graphics.item(job.decorated, 16, 0);
         } else {
             if (currentIndex >= items.size()) return;
-            ItemStack stack = new ItemStack(items.get(currentIndex));
+            ItemStack stack = items.get(currentIndex).stack();
             // Black background at x=0, white at x=16, for alpha reconstruction.
             graphics.fill(0, 0, 16, 16, 0xFF000000);
             graphics.item(stack, 0, 0);

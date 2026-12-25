@@ -4,7 +4,8 @@ A Fabric **client** mod for Minecraft 26.4 that renders game icons to PNG files
 on disk:
 
 - **F7 — items.** Every registered item's inventory icon, as a transparent
-  64×64 PNG (one file per item).
+  64×64 PNG (one file per item, plus one per non-default copper golem statue
+  pose).
 - **F8 — decorations.** Overlay images that a flat item icon can't express:
   per-face decorated-pot sherds, and tintable banner/shield pattern masks.
 
@@ -81,6 +82,7 @@ Output is written under the Minecraft game directory:
 ```
 <minecraft>/block-images/
 ├── <item>.png                 # F7: one per registered item (64×64, RGBA)
+├── <item>.<pose>.png          # F7: copper golem statue poses (sitting, running, star)
 ├── pot/<pattern>.left.png     # F8: decorated-pot sherd, left  face
 ├── pot/<pattern>.right.png    # F8: decorated-pot sherd, right face
 ├── banner/<pattern>.png       # F8: banner pattern mask (white, tintable)
